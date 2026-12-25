@@ -6,6 +6,7 @@ import { findMatchSpans, makeSnippet, rewriteImages, splitSections } from "../..
 import { useInvalidateImages, useNote, useNoteImages, useRefreshNote } from "../data";
 import { errorText, useT } from "../i18n";
 import { buildReplacements } from "../preview";
+import { useVaultScope } from "../scope";
 import { consumeAnchor, navigate } from "../store";
 import { INDENT, type Styles } from "../styles";
 import { Chip, IconButton, StatusBlock, formatTime } from "./bits";
@@ -48,6 +49,7 @@ export function NoteReaderColumn({
   const invalidateImages = useInvalidateImages();
   const toast = useToast();
   const t = useT();
+  const vaultScope = useVaultScope();
   const latest = note.data?.ok ? note.data : null;
   const [pinned, setPinned] = useState<Pinned | null>(null);
   const [dismissedMtime, setDismissedMtime] = useState<number | null>(null);
@@ -127,13 +129,14 @@ export function NoteReaderColumn({
   // 链接锚点：y map 就绪后一次性消费；无匹配也清除，防残留日后误跳。
   useEffect(() => {
     const index = consumeAnchor(
+      vaultScope,
       vault,
       notePath,
       sections.map((section) => section.heading?.text ?? null),
       (i) => sectionY.current.has(i),
     );
     if (index !== null && index >= 0) scrollToSection(index);
-  }, [layoutTick, sections, vault, notePath]);
+  }, [vaultScope, layoutTick, sections, vault, notePath]);
 
   function refresh() {
     if (latest) {
@@ -253,7 +256,7 @@ export function NoteReaderColumn({
               accessibilityRole="button"
               accessibilityLabel={t("reader.openLinkLabel", { title: link.title })}
               disabled={link.path === null}
-              onPress={() => link.path !== null && navigate(vault, link.path, link.heading)}
+              onPress={() => link.path !== null && navigate(vaultScope, vault, link.path, link.heading)}
               style={styles.row}
             >
               <Text style={[styles.rowText, link.path === null && styles.rowTextDisabled]} numberOfLines={1}>

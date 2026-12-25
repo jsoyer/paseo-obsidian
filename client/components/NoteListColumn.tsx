@@ -5,6 +5,7 @@ import { LIST_CAP } from "../../shared/contracts";
 import type { NoteSummary, SearchHit } from "../../shared/contracts";
 import { useNotes, useSearch } from "../data";
 import { errorText, useT, vaultName } from "../i18n";
+import { useVaultScope } from "../scope";
 import { setUiState, useUiState } from "../store";
 import { INDENT, type Styles } from "../styles";
 import { buildTree, flattenTree, type TreeRow } from "../tree";
@@ -38,7 +39,8 @@ export function NoteListColumn({
   const [mode, setMode] = useState<"tree" | "recent">("tree");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const t = useT();
-  const { expanded: expandedByVault, searchHistory } = useUiState();
+  const vaultScope = useVaultScope();
+  const { expanded: expandedByVault, searchHistory } = useUiState(vaultScope);
   const expanded = useMemo(() => new Set(expandedByVault[vault] ?? []), [expandedByVault, vault]);
   const notes = useNotes(vault, mode === "tree" ? 0 : LIST_CAP);
   const search = useSearch(scope, vault, query);
@@ -69,14 +71,14 @@ export function NoteListColumn({
   useEffect(() => {
     if (!searching || search.isPlaceholderData || !hits || hits.total === 0) return;
     if (searchHistory[0] === query) return;
-    setUiState({ searchHistory: [query, ...searchHistory.filter((item) => item !== query)].slice(0, 20) });
+    setUiState(vaultScope, { searchHistory: [query, ...searchHistory.filter((item) => item !== query)].slice(0, 20) });
   }, [searching, query, hits, search.isPlaceholderData, searchHistory]);
 
   function toggleFolder(folderPath: string) {
     const next = new Set(expanded);
     if (next.has(folderPath)) next.delete(folderPath);
     else next.add(folderPath);
-    setUiState({ expanded: { ...expandedByVault, [vault]: [...next] } });
+    setUiState(vaultScope, { expanded: { ...expandedByVault, [vault]: [...next] } });
   }
 
   function onSearchKeyPress(event: { nativeEvent: { key: string }; preventDefault?: () => void }) {

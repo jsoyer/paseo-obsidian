@@ -1,4 +1,4 @@
-import { useWorkspace, type PluginScreenProps } from "@getpaseo/plugin/client";
+import { useWorkspace, type PluginScreenProps, type PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { clampWidth } from "../shared/contracts";
@@ -10,18 +10,26 @@ import { VaultColumn } from "./components/VaultColumn";
 import { useVaults } from "./data";
 import { useT } from "./i18n";
 import { ObsidianSettingsScreen } from "./settings";
+import { VaultScopeContext } from "./scope";
 import { navigate, setUiState, useBrowsePersistence, useUiState } from "./store";
 import { createStyles } from "./styles";
 
-export function ObsidianScreen(props: PluginScreenProps) {
+type ObsidianViewProps = Omit<PluginScreenProps, "params"> & {
+  params?: Record<string, string>;
+  workspaceId?: string;
+};
+
+function ObsidianView(props: ObsidianViewProps) {
   const { theme, layout } = props;
   const t = useT();
   const compact = layout.compact;
   const styles = useMemo(() => createStyles(theme, compact), [theme, compact]);
-  const { vault, notePath, vaultCollapsed, history, historyIndex, listCollapsed, vaultWidth, listWidth, communityDismissed } = useUiState();
-  const setVault = (value: string | null) => setUiState({ vault: value });
-  const setNotePath = (value: string | null) => setUiState({ notePath: value });
-  const setVaultCollapsed = (value: boolean) => setUiState({ vaultCollapsed: value });
+  const workspaceId = props.workspaceId ?? props.params?.workspaceId ?? "";
+  const scope = workspaceId || "global";
+  const { vault, notePath, vaultCollapsed, history, historyIndex, listCollapsed, vaultWidth, listWidth, communityDismissed } = useUiState(scope);
+  const setVault = (value: string | null) => setUiState(scope, { vault: value });
+  const setNotePath = (value: string | null) => setUiState(scope, { notePath: value });
+  const setVaultCollapsed = (value: boolean) => setUiState(scope, { vaultCollapsed: value });
   const [showSettings, setShowSettings] = useState(false);
   // 拖拽期间宽度只放实例 local state，pointerup 才 commit 到共享 store（避免每 move 全屏幕重渲染）。
   const [drag, setDrag] = useState<{ kind: "vault" | "list"; width: number } | null>(null);
@@ -44,19 +52,18 @@ export function ObsidianScreen(props: PluginScreenProps) {
         dragRef.current = null;
         dragWidthRef.current = null;
         setDrag(null);
-        if (width !== null) setUiState(kind === "vault" ? { vaultWidth: width } : { listWidth: width });
+        if (width !== null) setUiState(scope, kind === "vault" ? { vaultWidth: width } : { listWidth: width });
       },
     };
   }
   const vaults = useVaults();
   const entries = vaults.data?.vaults ?? [];
-  // 从 workspace 命令中心打开时带 workspaceId：按项目路由 vault（Noxys 项目 → Noxys，否则 Jsoyer）。
-  const workspaceId = props.params.workspaceId ?? "";
+  // Workspace-scoped panel：workspaceId 来自面板上下文，按项目路由 vault（Noxys 项目 → Noxys，否则 Jsoyer）。
   const workspace = useWorkspace(workspaceId);
   const preferredVault = useMemo(() => pickVaultForProject(entries, workspace), [entries, workspace]);
   // entriesKey 是 entries 的稳定摘要，避免每次渲染都跑效应。
   const entriesKey = entries.map((entry) => `${entry.path}:${entry.exists}`).join("|");
-  useBrowsePersistence({ entries, entriesKey, vaultsPending: vaults.isPending, preferredVault });
+  useBrowsePersistence(scope, { entries, entriesKey, vaultsPending: vaults.isPending, preferredVault });
 
   function stepHistory(delta: number) {
     const alive = new Set(entries.filter((entry) => entry.exists).map((entry) => entry.path));
@@ -67,7 +74,7 @@ export function ObsidianScreen(props: PluginScreenProps) {
       if (alive.has(history[index].vault)) break;
     }
     const entry = history[index];
-    setUiState({ historyIndex: index, vault: entry.vault, notePath: entry.notePath });
+    setUiState(scope, { historyIndex: index, vault: entry.vault, notePath: entry.notePath });
   }
 
   if (showSettings) {
@@ -80,9 +87,9 @@ export function ObsidianScreen(props: PluginScreenProps) {
     setNotePath(null);
   };
   const selectNote = (next: string) => {
-    if (vault !== null) navigate(vault, next);
+    if (vault !== null) navigate(scope, vault, next);
   };
-  const openHit = (hitVault: string, hitPath: string) => navigate(hitVault, hitPath);
+  const openHit = (hitVault: string, hitPath: string) => navigate(scope, hitVault, hitPath);
   const backToNotes = () => setNotePath(null);
   const backToVaults = () => setVault(null);
 
@@ -107,7 +114,7 @@ export function ObsidianScreen(props: PluginScreenProps) {
     canBack: historyIndex > 0,
     canForward: historyIndex >= 0 && historyIndex < history.length - 1,
     onExpandVault: vaultCollapsed ? () => setVaultCollapsed(false) : undefined,
-    onExpandList: listCollapsed ? () => setUiState({ listCollapsed: false }) : undefined,
+    onExpandList: listCollapsed ? () => setUiState(scope, { listCollapsed: false }) : undefined,
   };
   const listVisible = vault !== null && !listCollapsed;
 
@@ -165,7 +172,7 @@ export function ObsidianScreen(props: PluginScreenProps) {
             onSelect={selectNote}
             onOpenHit={openHit}
             onExpandVault={vaultCollapsed ? () => setVaultCollapsed(false) : undefined}
-            onCollapse={() => setUiState({ listCollapsed: true })}
+            onCollapse={() => setUiState(scope, { listCollapsed: true })}
             width={drag?.kind === "list" ? drag.width : listWidth}
             styles={styles}
           />
@@ -180,7 +187,7 @@ export function ObsidianScreen(props: PluginScreenProps) {
                 <IconButton label={t("vault.expand")} onPress={() => setVaultCollapsed(false)} icon="Folder" styles={styles} />
               ) : null}
               {listCollapsed ? (
-                <IconButton label={t("list.expand")} onPress={() => setUiState({ listCollapsed: false })} icon="PanelLeftOpen" styles={styles} />
+                <IconButton label={t("list.expand")} onPress={() => setUiState(scope, { listCollapsed: false })} icon="PanelLeftOpen" styles={styles} />
               ) : null}
             </View>
             <EmptyBlock text={t("reader.pickNote")} styles={styles} />
@@ -191,11 +198,21 @@ export function ObsidianScreen(props: PluginScreenProps) {
   }
 
   return (
-    <View style={styles.screenOuter}>
-      {communityDismissed ? null : (
-        <CommunityBanner styles={styles} onDismiss={() => setUiState({ communityDismissed: true })} />
-      )}
-      {body}
-    </View>
+    <VaultScopeContext.Provider value={scope}>
+      <View style={styles.screenOuter}>
+        {communityDismissed ? null : (
+          <CommunityBanner styles={styles} onDismiss={() => setUiState(scope, { communityDismissed: true })} />
+        )}
+        {body}
+      </View>
+    </VaultScopeContext.Provider>
   );
+}
+
+export function ObsidianWorkspacePanel(props: PluginWorkspacePanelProps) {
+  return <ObsidianView {...props} params={props.params as Record<string, string>} workspaceId={props.workspaceId} />;
+}
+
+export function ObsidianScreen(props: PluginScreenProps) {
+  return <ObsidianView {...props} />;
 }
