@@ -1,6 +1,7 @@
 {
   "app.title": "Obsidian Notes",
   "app.openCommand": "Open Obsidian Notes",
+  "app.openCommandWorkspace": "Open Obsidian Notes for this project",
   "common.loading": "Loading…",
   "common.back": "Back",
   "common.retry": "Retry",

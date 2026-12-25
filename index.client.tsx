@@ -35,6 +35,16 @@ export default function contribute(client: PluginClientContext) {
         context.openScreen({ screenId: "obsidian" });
       },
     }),
+    client.addCommandCenterItem({
+      id: "open-obsidian-workspace",
+      title: messages.message("app.openCommandWorkspace"),
+      icon: { svg: logoSvg },
+      context: "workspace",
+      keywords: ["obsidian", "vault", "笔记", "文档", "markdown", "project", "projet"],
+      onSelect(context) {
+        context.openScreen({ screenId: "obsidian", params: { workspaceId: context.workspace.id } });
+      },
+    }),
   ];
   return () => {
     for (const cleanup of cleanups) {

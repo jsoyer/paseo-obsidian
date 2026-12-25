@@ -4,7 +4,8 @@ export const resources = {
   en: {
   "app": {
     "title": "Obsidian Notes",
-    "openCommand": "Open Obsidian Notes"
+    "openCommand": "Open Obsidian Notes",
+    "openCommandWorkspace": "Open Obsidian Notes for this project"
   },
   "common": {
     "loading": "Loading…",
@@ -164,7 +165,8 @@ export const resources = {
   "zh-CN": {
   "app": {
     "title": "Obsidian 笔记",
-    "openCommand": "打开 Obsidian 笔记"
+    "openCommand": "打开 Obsidian 笔记",
+    "openCommandWorkspace": "打开此项目的 Obsidian 笔记"
   },
   "common": {
     "loading": "加载中…",
@@ -322,7 +324,8 @@ export const resources = {
   "fr": {
   "app": {
     "title": "Notes Obsidian",
-    "openCommand": "Ouvrir Notes Obsidian"
+    "openCommand": "Ouvrir Notes Obsidian",
+    "openCommandWorkspace": "Ouvrir Notes Obsidian (ce projet)"
   },
   "common": {
     "loading": "Chargement…",

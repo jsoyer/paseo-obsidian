@@ -1,6 +1,7 @@
 {
   "app.title": "Obsidian 笔记",
   "app.openCommand": "打开 Obsidian 笔记",
+  "app.openCommandWorkspace": "打开此项目的 Obsidian 笔记",
   "common.loading": "加载中…",
   "common.back": "返回",
   "common.retry": "重试",

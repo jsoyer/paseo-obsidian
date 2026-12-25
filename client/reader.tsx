@@ -1,7 +1,8 @@
-import type { PluginScreenProps } from "@getpaseo/plugin/client";
+import { useWorkspace, type PluginScreenProps } from "@getpaseo/plugin/client";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { clampWidth } from "../shared/contracts";
+import { pickVaultForProject } from "../shared/paths";
 import { ColumnDivider, CommunityBanner, EmptyBlock, IconButton, type DragHandlers } from "./components/bits";
 import { NoteListColumn } from "./components/NoteListColumn";
 import { NoteReaderColumn } from "./components/NoteReaderColumn";
@@ -49,9 +50,13 @@ export function ObsidianScreen(props: PluginScreenProps) {
   }
   const vaults = useVaults();
   const entries = vaults.data?.vaults ?? [];
+  // 从 workspace 命令中心打开时带 workspaceId：按项目路由 vault（Noxys 项目 → Noxys，否则 Jsoyer）。
+  const workspaceId = props.params.workspaceId ?? "";
+  const workspace = useWorkspace(workspaceId);
+  const preferredVault = useMemo(() => pickVaultForProject(entries, workspace), [entries, workspace]);
   // entriesKey 是 entries 的稳定摘要，避免每次渲染都跑效应。
   const entriesKey = entries.map((entry) => `${entry.path}:${entry.exists}`).join("|");
-  useBrowsePersistence({ entries, entriesKey, vaultsPending: vaults.isPending });
+  useBrowsePersistence({ entries, entriesKey, vaultsPending: vaults.isPending, preferredVault });
 
   function stepHistory(delta: number) {
     const alive = new Set(entries.filter((entry) => entry.exists).map((entry) => entry.path));

@@ -90,8 +90,8 @@ export function consumeAnchor(
 }
 
 /** 浏览状态持久化：一次性恢复、无记忆时自动选 vault、失效回落、历史栈 prune、防抖串行写回。 */
-export function useBrowsePersistence(opts: { entries: VaultEntry[]; entriesKey: string; vaultsPending: boolean }) {
-  const { entries, entriesKey, vaultsPending } = opts;
+export function useBrowsePersistence(opts: { entries: VaultEntry[]; entriesKey: string; vaultsPending: boolean; preferredVault?: string | null }) {
+  const { entries, entriesKey, vaultsPending, preferredVault = null } = opts;
   const { vault, notePath, vaultCollapsed, expanded, history, listCollapsed, vaultWidth, listWidth, searchHistory, communityDismissed } = useUiState();
   const setVault = (value: string | null) => setUiState({ vault: value });
   const setNotePath = (value: string | null) => setUiState({ notePath: value });
@@ -131,6 +131,18 @@ export function useBrowsePersistence(opts: { entries: VaultEntry[]; entriesKey: 
     uiAutoSelected = true;
     setVault(firstUsable);
   }, [restored, firstUsable]);
+
+  // 项目路由：进入屏幕时根据 workspace/项目偏好选 vault（Noxys 项目 → Noxys，其余 → Jsoyer）。
+  // 只在偏好变化时应用一次，不覆盖用户随后在 vault 列里的手动切换。
+  const preferredApplied = useRef<string | null>(null);
+  useEffect(() => {
+    if (!restored || vaultsPending || preferredVault === null) return;
+    if (preferredApplied.current === preferredVault) return;
+    preferredApplied.current = preferredVault;
+    if (!entriesKey.split("|").includes(`${preferredVault}:true`)) return;
+    uiAutoSelected = true;
+    setUiState({ vault: preferredVault, notePath: null });
+  }, [restored, vaultsPending, preferredVault, entriesKey]);
 
   // 设置改动让已选 vault 失效时回落到第一个可用 vault，避免阅读区 stranded。
   useEffect(() => {
